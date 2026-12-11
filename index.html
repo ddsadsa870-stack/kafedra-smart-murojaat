@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kafedra Smart-Murojaat | Admin Panel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background-color: #f3f4f6; }
+    </style>
+</head>
+<body class="text-gray-800">
+
+    <!-- Yuqori panel -->
+    <header class="bg-indigo-700 text-white shadow-md">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col sm:flex-row justify-between items-center gap-3">
+            <div>
+                <h1 class="text-xl font-bold">🎓 Kafedra Smart-Murojaat</h1>
+                <p class="text-indigo-200 text-sm">ISFT «Iqtisodiyot va kompyuter injiniringi» kafedrasi admin paneli</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <button onclick="saveAllReferenceToSheets()" class="bg-emerald-500 hover:bg-emerald-400 text-white font-semibold px-4 py-2 rounded-lg shadow-sm transition text-sm">
+                    💾 5 ta jadvalni Sheet'ga saqlash
+                </button>
+                <button onclick="loadData()" class="bg-white text-indigo-700 hover:bg-indigo-50 font-semibold px-4 py-2 rounded-lg shadow-sm transition text-sm">
+                    🔄 Ma'lumotlarni yangilash
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+
+        <!-- 1. Hissiyotlar va Umumiy Statistika Kartochkalari -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white p-5 rounded-xl shadow-sm border-l-4 border-indigo-600">
+                <p class="text-sm text-gray-500 font-medium">Jami murojaatlar</p>
+                <p id="stat-total" class="text-3xl font-bold text-gray-800 mt-1">0</p>
+            </div>
+            <div class="bg-white p-5 rounded-xl shadow-sm border-l-4 border-emerald-500">
+                <p class="text-sm text-gray-500 font-medium">😊 Ijobiy hissiyot</p>
+                <div class="flex items-baseline gap-2 mt-1">
+                    <p id="stat-positive" class="text-3xl font-bold text-emerald-600">0</p>
+                    <span id="stat-positive-pct" class="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">0%</span>
+                </div>
+            </div>
+            <div class="bg-white p-5 rounded-xl shadow-sm border-l-4 border-amber-400">
+                <p class="text-sm text-gray-500 font-medium">😐 Neytral hissiyot</p>
+                <div class="flex items-baseline gap-2 mt-1">
+                    <p id="stat-neutral" class="text-3xl font-bold text-amber-500">0</p>
+                    <span id="stat-neutral-pct" class="text-xs font-semibold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">0%</span>
+                </div>
+            </div>
+            <div class="bg-white p-5 rounded-xl shadow-sm border-l-4 border-rose-500">
+                <p class="text-sm text-gray-500 font-medium">😔 Salbiy hissiyot</p>
+                <div class="flex items-baseline gap-2 mt-1">
+                    <p id="stat-negative" class="text-3xl font-bold text-rose-600">0</p>
+                    <span id="stat-negative-pct" class="text-xs font-semibold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full">0%</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. Diagrammalar -->
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white p-5 rounded-xl shadow-sm">
+                <h2 class="text-base font-bold text-gray-700 mb-4">📊 Hissiyot taqsimoti</h2>
+                <div class="h-64 flex justify-center">
+                    <canvas id="sentimentChart"></canvas>
+                </div>
+            </div>
+            <div class="bg-white p-5 rounded-xl shadow-sm">
+                <h2 class="text-base font-bold text-gray-700 mb-4">📂 Kategoriyalar bo'yicha murojaatlar</h2>
+                <div class="h-64">
+                    <canvas id="categoryChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. Filtrlar paneli (Kategoriya, Yo'nalish, Holat, Qidiruv) -->
+        <section class="bg-white p-5 rounded-xl shadow-sm">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- Kategoriya filtri -->
+                <div>
+                    <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Kategoriya</label>
+                    <select id="filter-category" onchange="applyFilters()" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                        <option value="all">Barcha kategoriyalar</option>
+                        <option value="Shikoyat">🔴 Shikoyat</option>
+                        <option value="Taklif">💡 Taklif</option>
+                        <option value="Bildirgi">📄 Bildirgi / Ariza</option>
+                        <option value="Umumiy">📌 Boshqa / Avto</option>
+                    </select>
+                </div>
+
+                <!-- Yo'nalish filtri -->
+                <div>
+                    <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Yo'nalish</label>
+                    <select id="filter-direction" onchange="applyFilters()" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                        <option value="all">Barcha yo'nalishlar</option>
+                    </select>
+                </div>
+
+                <!-- Holat filtri -->
+                <div>
+                    <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Holat</label>
+                    <select id="filter-status" onchange="applyFilters()" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                        <option value="all">Barcha holatlar</option>
+                        <option value="Yangi">🆕 Yangi</option>
+                        <option value="Jarayonda">⏳ Jarayonda</option>
+                        <option value="Ko'rib chiqilmoqda">⏳ Ko'rib chiqilmoqda</option>
+                        <option value="Hal qilindi">✅ Hal qilindi</option>
+                        <option value="Rad etildi">❌ Rad etildi</option>
+                    </select>
+                </div>
+
+                <!-- Qidiruv -->
+                <div>
+                    <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Qidirish</label>
+                    <input type="text" id="filter-search" oninput="applyFilters()" placeholder="Ism, guruh yoki matn bo'yicha..." class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. Murojaatlar jadvali -->
+        <section class="bg-white rounded-xl shadow-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-gray-200 flex justify-between items-center">
+                <h2 class="text-base font-bold text-gray-700">📋 Murojaatlar ro'yxati</h2>
+                <span id="table-count" class="text-xs font-medium text-gray-500">Yuklanmoqda...</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-gray-50 text-gray-600 text-xs uppercase border-b">
+                            <th class="py-3 px-4">Sana</th>
+                            <th class="py-3 px-4">Talaba</th>
+                            <th class="py-3 px-4">Kategoriya</th>
+                            <th class="py-3 px-4">Yo'nalish</th>
+                            <th class="py-3 px-4">Murojaat matni</th>
+                            <th class="py-3 px-4">Hissiyot</th>
+                            <th class="py-3 px-4">Muhimlik</th>
+                            <th class="py-3 px-4">Holat</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-body" class="divide-y divide-gray-100 text-sm">
+                        <tr>
+                            <td colspan="8" class="text-center py-8 text-gray-400">Ma'lumotlar yuklanmoqda...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- 5. Admin / Mas'ul xodimlar tomonidan to'ldiriladigan 5 ta ma'lumotnoma jadvali -->
+        <section class="space-y-6">
+            <div class="bg-white p-5 rounded-xl shadow-sm">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                        <h2 class="text-base font-bold text-gray-800">🗂️ Mas'ul xodimlar tomonidan to'ldiriladigan 5 ta ma'lumot jadvali</h2>
+                        <p class="text-xs text-gray-500 mt-0.5">Jadvallarni to'ldirganingizdan so'ng «Saqlash» tugmasini bosing — ma'lumotlar Google Sheets'dagi 5 ta varaqqa yoziladi.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="ref-save-status" class="text-xs font-semibold text-gray-600 bg-gray-100 px-3 py-1 rounded-full">Tayyor</span>
+                        <button onclick="saveAllReferenceToSheets()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-4 py-2 rounded-lg transition">
+                            💾 Saqlash
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 1-jadval: Oraliq va yakuniy vaqtlari -->
+            <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+                <div class="px-5 py-4 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-bold text-gray-800">1-jadval: Oraliq va yakuniy nazorat vaqtlari</h3>
+                        <p class="text-xs text-gray-500">Kurs / guruh, fan nomi, oraliq nazorat vaqti, yakuniy nazorat vaqti, xona / mas'ul</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="addExamRow()" class="bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-semibold px-3 py-2 rounded-lg transition">+ Qator qo'shish</button>
+                        <button onclick="saveAllReferenceToSheets()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-3.5 py-2 rounded-lg transition">💾 Saqlash</button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="bg-gray-50 text-gray-600 text-xs uppercase border-b">
+                                <th class="py-3 px-4">Kurs / Guruh</th>
+                                <th class="py-3 px-4">Fan nomi</th>
+                                <th class="py-3 px-4">Oraliq nazorat vaqti</th>
+                                <th class="py-3 px-4">Yakuniy nazorat vaqti</th>
+                                <th class="py-3 px-4">Xona / Mas'ul</th>
+                                <th class="py-3 px-4 w-20">Amal</th>
+                            </tr>
+                        </thead>
+                        <tbody id="exam-schedule-body" class="divide-y divide-gray-100"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 2-jadval: Yakuniy va oraliq ballari haqida ma'lumot -->
+            <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+                <div class="px-5 py-4 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-bold text-gray-800">2-jadval: Oraliq va yakuniy ballar ma'lumoti</h3>
+                        <p class="text-xs text-gray-500">Nazorat turi / fan, oraliq ball, yakuniy ball, qayta topshirish tartibi, izoh</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="addScoreRow()" class="bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-semibold px-3 py-2 rounded-lg transition">+ Qator qo'shish</button>
+                        <button onclick="saveAllReferenceToSheets()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-3.5 py-2 rounded-lg transition">💾 Saqlash</button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="bg-gray-50 text-gray-600 text-xs uppercase border-b">
+                                <th class="py-3 px-4">Nazorat turi / Fan</th>
+                                <th class="py-3 px-4">Oraliq ball</th>
+                                <th class="py-3 px-4">Yakuniy ball</th>
+                                <th class="py-3 px-4">Jami / Qayta topshirish tartibi</th>
+                                <th class="py-3 px-4">Izoh</th>
+                                <th class="py-3 px-4 w-20">Amal</th>
+                            </tr>
+                        </thead>
+                        <tbody id="scores-info-body" class="divide-y divide-gray-100"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 3-jadval: Binolarni joylashuvi -->
+            <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+                <div class="px-5 py-4 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-bold text-gray-800">3-jadval: Binolarning joylashuvi</h3>
+                        <p class="text-xs text-gray-500">Bino nomi, manzil / mo'ljal, qavatlar / xonalar, joylashtirilgan bo'limlar, izoh</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="addBuildingRow()" class="bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-semibold px-3 py-2 rounded-lg transition">+ Qator qo'shish</button>
+                        <button onclick="saveAllReferenceToSheets()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-3.5 py-2 rounded-lg transition">💾 Saqlash</button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="bg-gray-50 text-gray-600 text-xs uppercase border-b">
+                                <th class="py-3 px-4">Bino nomi</th>
+                                <th class="py-3 px-4">Manzil / Mo'ljal</th>
+                                <th class="py-3 px-4">Qavatlar / Xonalar</th>
+                                <th class="py-3 px-4">Joylashtirilgan bo'limlar</th>
+                                <th class="py-3 px-4">Ish vaqti / Izoh</th>
+                                <th class="py-3 px-4 w-20">Amal</th>
+                            </tr>
+                        </thead>
+                        <tbody id="buildings-body" class="divide-y divide-gray-100"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 4-jadval: Qaysi fan qaysi kafedraga tegishli -->
+            <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+                <div class="px-5 py-4 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-bold text-gray-800">4-jadval: Qaysi fan qaysi kafedraga tegishli</h3>
+                        <p class="text-xs text-gray-500">Fan nomi, biriktirilgan kafedra, kafedra mudiri / mas'ul, semestr / yo'nalish, izoh</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="addSubjectDeptRow()" class="bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-semibold px-3 py-2 rounded-lg transition">+ Qator qo'shish</button>
+                        <button onclick="saveAllReferenceToSheets()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-3.5 py-2 rounded-lg transition">💾 Saqlash</button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="bg-gray-50 text-gray-600 text-xs uppercase border-b">
+                                <th class="py-3 px-4">Fan nomi</th>
+                                <th class="py-3 px-4">Biriktirilgan kafedra</th>
+                                <th class="py-3 px-4">Kafedra mudiri / Mas'ul</th>
+                                <th class="py-3 px-4">Semestr / Yo'nalish</th>
+                                <th class="py-3 px-4">Izoh</th>
+                                <th class="py-3 px-4 w-20">Amal</th>
+                            </tr>
+                        </thead>
+                        <tbody id="subject-dept-body" class="divide-y divide-gray-100"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 5-jadval: Qaysi fan o'qituvchisi -->
+            <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+                <div class="px-5 py-4 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-bold text-gray-800">5-jadval: Qaysi fan o'qituvchisi</h3>
+                        <p class="text-xs text-gray-500">Fan nomi, o'qituvchi F.I.Sh., guruh / auditoriya, konsultatsiya / aloqa, izoh</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="addTeacherRow()" class="bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-semibold px-3 py-2 rounded-lg transition">+ Qator qo'shish</button>
+                        <button onclick="saveAllReferenceToSheets()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-3.5 py-2 rounded-lg transition">💾 Saqlash</button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="bg-gray-50 text-gray-600 text-xs uppercase border-b">
+                                <th class="py-3 px-4">Fan nomi</th>
+                                <th class="py-3 px-4">O'qituvchi F.I.Sh.</th>
+                                <th class="py-3 px-4">Guruh / Auditoriya</th>
+                                <th class="py-3 px-4">Konsultatsiya / Aloqa</th>
+                                <th class="py-3 px-4">Izoh</th>
+                                <th class="py-3 px-4 w-20">Amal</th>
+                            </tr>
+                        </thead>
+                        <tbody id="subject-teacher-body" class="divide-y divide-gray-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // O'ZINGIZNING GOOGLE APPS SCRIPT WEB APP URL MANZILINGIZNI SHU YERGA QO'YING:
+        const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyIq2thkcHDeVVL6LGW8oBChNBy4ahvyrh7frpHGdUNWcjmzxqMD2bchUw-PP_TyTYv/exec";
+        const REF_STORAGE_KEY = "isft_smart_murojaat_5tables_empty_v1";
+
+        let allData = [];
+        let sentimentChartInstance = null;
+        let categoryChartInstance = null;
+
+        const emptyReferenceData = {
+            examSchedule: [
+                { courseGroup: "", subject: "", midtermTime: "", finalTime: "", roomOwner: "" }
+            ],
+            scoresInfo: [
+                { item: "", midtermScore: "", finalScore: "", rule: "", note: "" }
+            ],
+            buildings: [
+                { name: "", address: "", floorsRooms: "", departments: "", note: "" }
+            ],
+            subjectDept: [
+                { subject: "", department: "", lead: "", semesterDir: "", note: "" }
+            ],
+            subjectTeacher: [
+                { subject: "", teacherName: "", groupRoom: "", contactTime: "", note: "" }
+            ]
+        };
+
+        let refData = loadLocalReferenceData();
+
+        function loadLocalReferenceData() {
+            try {
+                const raw = localStorage.getItem(REF_STORAGE_KEY);
+                if (!raw) return JSON.parse(JSON.stringify(emptyReferenceData));
+                const parsed = JSON.parse(raw);
+                return {
+                    examSchedule: Array.isArray(parsed.examSchedule) && parsed.examSchedule.length ? parsed.examSchedule : [...emptyReferenceData.examSchedule],
+                    scoresInfo: Array.isArray(parsed.scoresInfo) && parsed.scoresInfo.length ? parsed.scoresInfo : [...emptyReferenceData.scoresInfo],
+                    buildings: Array.isArray(parsed.buildings) && parsed.buildings.length ? parsed.buildings : [...emptyReferenceData.buildings],
+                    subjectDept: Array.isArray(parsed.subjectDept) && parsed.subjectDept.length ? parsed.subjectDept : [...emptyReferenceData.subjectDept],
+                    subjectTeacher: Array.isArray(parsed.subjectTeacher) && parsed.subjectTeacher.length ? parsed.subjectTeacher : [...emptyReferenceData.subjectTeacher]
+                };
+            } catch (_) {
+                return JSON.parse(JSON.stringify(emptyReferenceData));
+            }
+        }
+
+        function saveLocalReferenceData() {
+            try {
+                localStorage.setItem(REF_STORAGE_KEY, JSON.stringify(refData));
+            } catch (e) {
+                console.error("Local saqlashda xatolik:", e);
+            }
+        }
+
+        function setRefStatus(text, type = "info") {
+            const badge = document.getElementById("ref-save-status");
+            if (!badge) return;
+            badge.textContent = text;
+            badge.className = "text-xs font-semibold px-3 py-1 rounded-full ";
+            if (type === "success") {
+                badge.className += "text-emerald-700 bg-emerald-50";
+            } else if (type === "error") {
+                badge.className += "text-rose-700 bg-rose-50";
+            } else {
+                badge.className += "text-amber-700 bg-amber-50";
+            }
+        }
+
+        async function saveAllReferenceToSheets() {
+            saveLocalReferenceData();
+            setRefStatus("Saqlanmoqda...", "info");
+            try {
+                await fetch(APPS_SCRIPT_URL, {
+                    method: "POST",
+                    mode: "no-cors",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        action: "save_reference",
+                        reference: refData
+                    })
+                });
+                setRefStatus("Sheet'ga saqlandi", "success");
+            } catch (err) {
+                console.error("Sheet'ga saqlash xatosi:", err);
+                setRefStatus("Saqlashda xato", "error");
+            }
+        }
+
+        async function loadReferenceFromSheets() {
+            try {
+                const sep = APPS_SCRIPT_URL.includes("?") ? "&" : "?";
+                const resp = await fetch(`${APPS_SCRIPT_URL}${sep}type=reference&_t=${Date.now()}`);
+                if (!resp.ok) return;
+                const data = await resp.json();
+                if (!data || typeof data !== "object") return;
+
+                const keys = ["examSchedule", "scoresInfo", "buildings", "subjectDept", "subjectTeacher"];
+                let hasAnyRemoteRow = false;
+                const nextRef = {};
+
+                keys.forEach(k => {
+                    const arr = Array.isArray(data[k]) ? data[k] : [];
+                    const cleanArr = arr.filter(r => r && Object.values(r).some(v => String(v || "").trim() !== ""));
+                    if (cleanArr.length > 0) {
+                        hasAnyRemoteRow = true;
+                        nextRef[k] = cleanArr;
+                    } else {
+                        nextRef[k] = JSON.parse(JSON.stringify(emptyReferenceData[k]));
+                    }
+                });
+
+                if (hasAnyRemoteRow) {
+                    refData = nextRef;
+                    saveLocalReferenceData();
+                    renderReferenceTables();
+                    setRefStatus("Sheet'dan yuklandi", "success");
+                }
+            } catch (err) {
+                console.error("Sheet'dan jadvallarni o'qishda xato:", err);
+            }
+        }
+
+        function escapeHtml(str) {
+            return String(str || "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
+
+        function renderReferenceTables() {
+            document.getElementById("exam-schedule-body").innerHTML = refData.examSchedule.map((r, i) => `
+                <tr class="hover:bg-gray-50">
+                    <td contenteditable="true" onblur="updateCell('examSchedule', ${i}, 'courseGroup', this.innerText)" class="py-2.5 px-4 min-w-[140px] outline-none focus:bg-indigo-50">${escapeHtml(r.courseGroup)}</td>
+                    <td contenteditable="true" onblur="updateCell('examSchedule', ${i}, 'subject', this.innerText)" class="py-2.5 px-4 min-w-[160px] font-medium text-gray-800 outline-none focus:bg-indigo-50">${escapeHtml(r.subject)}</td>
+                    <td contenteditable="true" onblur="updateCell('examSchedule', ${i}, 'midtermTime', this.innerText)" class="py-2.5 px-4 min-w-[160px] outline-none focus:bg-indigo-50">${escapeHtml(r.midtermTime)}</td>
+                    <td contenteditable="true" onblur="updateCell('examSchedule', ${i}, 'finalTime', this.innerText)" class="py-2.5 px-4 min-w-[160px] outline-none focus:bg-indigo-50">${escapeHtml(r.finalTime)}</td>
+                    <td contenteditable="true" onblur="updateCell('examSchedule', ${i}, 'roomOwner', this.innerText)" class="py-2.5 px-4 min-w-[150px] text-gray-600 outline-none focus:bg-indigo-50">${escapeHtml(r.roomOwner)}</td>
+                    <td class="py-2.5 px-4"><button onclick="deleteRefRow('examSchedule', ${i})" class="text-rose-600 hover:underline text-xs font-semibold">O'chirish</button></td>
+                </tr>
+            `).join("");
+
+            document.getElementById("scores-info-body").innerHTML = refData.scoresInfo.map((r, i) => `
+                <tr class="hover:bg-gray-50">
+                    <td contenteditable="true" onblur="updateCell('scoresInfo', ${i}, 'item', this.innerText)" class="py-2.5 px-4 min-w-[160px] font-medium text-gray-800 outline-none focus:bg-indigo-50">${escapeHtml(r.item)}</td>
+                    <td contenteditable="true" onblur="updateCell('scoresInfo', ${i}, 'midtermScore', this.innerText)" class="py-2.5 px-4 min-w-[150px] outline-none focus:bg-indigo-50">${escapeHtml(r.midtermScore)}</td>
+                    <td contenteditable="true" onblur="updateCell('scoresInfo', ${i}, 'finalScore', this.innerText)" class="py-2.5 px-4 min-w-[150px] outline-none focus:bg-indigo-50">${escapeHtml(r.finalScore)}</td>
+                    <td contenteditable="true" onblur="updateCell('scoresInfo', ${i}, 'rule', this.innerText)" class="py-2.5 px-4 min-w-[180px] outline-none focus:bg-indigo-50">${escapeHtml(r.rule)}</td>
+                    <td contenteditable="true" onblur="updateCell('scoresInfo', ${i}, 'note', this.innerText)" class="py-2.5 px-4 min-w-[150px] text-gray-600 outline-none focus:bg-indigo-50">${escapeHtml(r.note)}</td>
+                    <td class="py-2.5 px-4"><button onclick="deleteRefRow('scoresInfo', ${i})" class="text-rose-600 hover:underline text-xs font-semibold">O'chirish</button></td>
+                </tr>
+            `).join("");
+
+            document.getElementById("buildings-body").innerHTML = refData.buildings.map((r, i) => `
+                <tr class="hover:bg-gray-50">
+                    <td contenteditable="true" onblur="updateCell('buildings', ${i}, 'name', this.innerText)" class="py-2.5 px-4 min-w-[150px] font-medium text-gray-800 outline-none focus:bg-indigo-50">${escapeHtml(r.name)}</td>
+                    <td contenteditable="true" onblur="updateCell('buildings', ${i}, 'address', this.innerText)" class="py-2.5 px-4 min-w-[170px] outline-none focus:bg-indigo-50">${escapeHtml(r.address)}</td>
+                    <td contenteditable="true" onblur="updateCell('buildings', ${i}, 'floorsRooms', this.innerText)" class="py-2.5 px-4 min-w-[150px] outline-none focus:bg-indigo-50">${escapeHtml(r.floorsRooms)}</td>
+                    <td contenteditable="true" onblur="updateCell('buildings', ${i}, 'departments', this.innerText)" class="py-2.5 px-4 min-w-[170px] outline-none focus:bg-indigo-50">${escapeHtml(r.departments)}</td>
+                    <td contenteditable="true" onblur="updateCell('buildings', ${i}, 'note', this.innerText)" class="py-2.5 px-4 min-w-[150px] text-gray-600 outline-none focus:bg-indigo-50">${escapeHtml(r.note)}</td>
+                    <td class="py-2.5 px-4"><button onclick="deleteRefRow('buildings', ${i})" class="text-rose-600 hover:underline text-xs font-semibold">O'chirish</button></td>
+                </tr>
+            `).join("");
+
+            document.getElementById("subject-dept-body").innerHTML = refData.subjectDept.map((r, i) => `
+                <tr class="hover:bg-gray-50">
+                    <td contenteditable="true" onblur="updateCell('subjectDept', ${i}, 'subject', this.innerText)" class="py-2.5 px-4 min-w-[160px] font-medium text-gray-800 outline-none focus:bg-indigo-50">${escapeHtml(r.subject)}</td>
+                    <td contenteditable="true" onblur="updateCell('subjectDept', ${i}, 'department', this.innerText)" class="py-2.5 px-4 min-w-[170px] outline-none focus:bg-indigo-50">${escapeHtml(r.department)}</td>
+                    <td contenteditable="true" onblur="updateCell('subjectDept', ${i}, 'lead', this.innerText)" class="py-2.5 px-4 min-w-[160px] outline-none focus:bg-indigo-50">${escapeHtml(r.lead)}</td>
+                    <td contenteditable="true" onblur="updateCell('subjectDept', ${i}, 'semesterDir', this.innerText)" class="py-2.5 px-4 min-w-[160px] outline-none focus:bg-indigo-50">${escapeHtml(r.semesterDir)}</td>
+                    <td contenteditable="true" onblur="updateCell('subjectDept', ${i}, 'note', this.innerText)" class="py-2.5 px-4 min-w-[150px] text-gray-600 outline-none focus:bg-indigo-50">${escapeHtml(r.note)}</td>
+                    <td class="py-2.5 px-4"><button onclick="deleteRefRow('subjectDept', ${i})" class="text-rose-600 hover:underline text-xs font-semibold">O'chirish</button></td>
+                </tr>
+            `).join("");
+
+            document.getElementById("subject-teacher-body").innerHTML = refData.subjectTeacher.map((r, i) => `
+                <tr class="hover:bg-gray-50">
+                    <td contenteditable="true" onblur="updateCell('subjectTeacher', ${i}, 'subject', this.innerText)" class="py-2.5 px-4 min-w-[160px] font-medium text-gray-800 outline-none focus:bg-indigo-50">${escapeHtml(r.subject)}</td>
+                    <td contenteditable="true" onblur="updateCell('subjectTeacher', ${i}, 'teacherName', this.innerText)" class="py-2.5 px-4 min-w-[170px] outline-none focus:bg-indigo-50">${escapeHtml(r.teacherName)}</td>
+                    <td contenteditable="true" onblur="updateCell('subjectTeacher', ${i}, 'groupRoom', this.innerText)" class="py-2.5 px-4 min-w-[150px] outline-none focus:bg-indigo-50">${escapeHtml(r.groupRoom)}</td>
+                    <td contenteditable="true" onblur="updateCell('subjectTeacher', ${i}, 'contactTime', this.innerText)" class="py-2.5 px-4 min-w-[160px] outline-none focus:bg-indigo-50">${escapeHtml(r.contactTime)}</td>
+                    <td contenteditable="true" onblur="updateCell('subjectTeacher', ${i}, 'note', this.innerText)" class="py-2.5 px-4 min-w-[150px] text-gray-600 outline-none focus:bg-indigo-50">${escapeHtml(r.note)}</td>
+                    <td class="py-2.5 px-4"><button onclick="deleteRefRow('subjectTeacher', ${i})" class="text-rose-600 hover:underline text-xs font-semibold">O'chirish</button></td>
+                </tr>
+            `).join("");
+        }
+
+        function updateCell(tableKey, index, field, value) {
+            if (!refData[tableKey] || !refData[tableKey][index]) return;
+            refData[tableKey][index][field] = String(value || "").trim();
+            saveLocalReferenceData();
+            setRefStatus("Saqlanmagan o'zgarish bor (Saqlash bosing)", "info");
+        }
+
+        function deleteRefRow(tableKey, index) {
+            refData[tableKey].splice(index, 1);
+            if (refData[tableKey].length === 0) {
+                refData[tableKey] = JSON.parse(JSON.stringify(emptyReferenceData[tableKey]));
+            }
+            saveLocalReferenceData();
+            renderReferenceTables();
+            setRefStatus("Saqlanmagan o'zgarish bor (Saqlash bosing)", "info");
+        }
+
+        function addExamRow() {
+            refData.examSchedule.push({ courseGroup: "", subject: "", midtermTime: "", finalTime: "", roomOwner: "" });
+            saveLocalReferenceData();
+            renderReferenceTables();
+        }
+
+        function addScoreRow() {
+            refData.scoresInfo.push({ item: "", midtermScore: "", finalScore: "", rule: "", note: "" });
+            saveLocalReferenceData();
+            renderReferenceTables();
+        }
+
+        function addBuildingRow() {
+            refData.buildings.push({ name: "", address: "", floorsRooms: "", departments: "", note: "" });
+            saveLocalReferenceData();
+            renderReferenceTables();
+        }
+
+        function addSubjectDeptRow() {
+            refData.subjectDept.push({ subject: "", department: "", lead: "", semesterDir: "", note: "" });
+            saveLocalReferenceData();
+            renderReferenceTables();
+        }
+
+        function addTeacherRow() {
+            refData.subjectTeacher.push({ subject: "", teacherName: "", groupRoom: "", contactTime: "", note: "" });
+            saveLocalReferenceData();
+            renderReferenceTables();
+        }
+
+        function normalizeKey(str) {
+            return String(str || "")
+                .toLowerCase()
+                .replace(/['"`’ʻ.,:;!?()\[\]{}\-_\/\\➔→]/g, "")
+                .replace(/\s+/g, " ")
+                .trim();
+        }
+
+        function getVal(row, keys, fallback = "-") {
+            if (!row || typeof row !== "object") return fallback;
+
+            for (const key of keys) {
+                if (row[key] !== undefined && row[key] !== null && String(row[key]).trim() !== "") {
+                    return String(row[key]).trim();
+                }
+            }
+
+            const normalizedMap = {};
+            for (const prop of Object.keys(row)) {
+                normalizedMap[normalizeKey(prop)] = row[prop];
+            }
+
+            for (const key of keys) {
+                const nk = normalizeKey(key);
+                if (normalizedMap[nk] !== undefined && normalizedMap[nk] !== null && String(normalizedMap[nk]).trim() !== "") {
+                    return String(normalizedMap[nk]).trim();
+                }
+            }
+
+            return fallback;
+        }
+
+        function parseCategoryAndDirection(rawYonalish) {
+            const cleanRaw = String(rawYonalish || "Umumiy bo'lim").trim();
+            if (cleanRaw.includes("➔")) {
+                const parts = cleanRaw.split("➔");
+                return {
+                    kategoriya: (parts[0] || "Umumiy").trim(),
+                    yonalish: (parts[1] || cleanRaw).trim()
+                };
+            }
+            if (cleanRaw.includes("->")) {
+                const parts = cleanRaw.split("->");
+                return {
+                    kategoriya: (parts[0] || "Umumiy").trim(),
+                    yonalish: (parts[1] || cleanRaw).trim()
+                };
+            }
+
+            const lower = cleanRaw.toLowerCase();
+            if (lower.includes("shikoyat")) return { kategoriya: "Shikoyat", yonalish: cleanRaw };
+            if (lower.includes("taklif")) return { kategoriya: "Taklif", yonalish: cleanRaw };
+            if (lower.includes("bildirgi") || lower.includes("ariza")) return { kategoriya: "Bildirgi", yonalish: cleanRaw };
+            return { kategoriya: "Umumiy", yonalish: cleanRaw };
+        }
+
+        function formatStudent(row) {
+            const fio = getVal(row, ["F.I.Sh.", "f.i.sh.", "F.I.Sh", "Talaba", "talaba", "Ism", "ism", "student"], "");
+            const guruh = getVal(row, ["Guruh", "guruh", "group"], "");
+            const chatId = getVal(row, ["Chat ID", "chat id", "chat_id", "chatId"], "");
+
+            if (fio && guruh && guruh !== "-") return `${fio} (${guruh})`;
+            if (fio) return fio;
+            if (guruh && guruh !== "-") return guruh;
+            if (chatId && chatId !== "-") return `ID: ${chatId}`;
+            return "-";
+        }
+
+        async function loadData() {
+            document.getElementById("table-count").textContent = "Yuklanmoqda...";
+            try {
+                const urlWithCacheBust = APPS_SCRIPT_URL + (APPS_SCRIPT_URL.includes("?") ? "&" : "?") + "_t=" + Date.now();
+                const response = await fetch(urlWithCacheBust);
+                if (!response.ok) {
+                    throw new Error("HTTP status: " + response.status);
+                }
+
+                const json = await response.json();
+                const rows = Array.isArray(json)
+                    ? json
+                    : (json.data || json.rows || json.murojaatlar || []);
+
+                allData = rows
+                    .filter(row => {
+                        const sana = getVal(row, ["Sana", "sana", "Vaqt", "vaqt", "date"], "");
+                        const matn = getVal(row, ["Murojaat matni", "murojaat matni", "matn", "Matn", "murojaat", "Murojaat", "text"], "");
+                        const chatId = getVal(row, ["Chat ID", "chat id", "chat_id"], "");
+                        return sana !== "" || matn !== "" || chatId !== "";
+                    })
+                    .map(row => {
+                        const rawYon = getVal(row, ["Yo'nalish", "Yo'nalish ", "Yonalish", "yonalish", "direction"], "Umumiy bo'lim");
+                        const parsed = parseCategoryAndDirection(rawYon);
+                        const matnRaw = getVal(row, ["Murojaat matni", "murojaat matni", "matn", "Matn", "murojaat", "Murojaat", "text"], "");
+
+                        return {
+                            sana: getVal(row, ["Sana", "sana", "Vaqt", "vaqt", "date"], "-"),
+                            talaba: formatStudent(row),
+                            matn: matnRaw || "(Matn kiritilmagan)",
+                            kategoriya: parsed.kategoriya,
+                            yonalish: parsed.yonalish,
+                            hissiyot: getVal(row, ["Hissiyot", "hissiyot", "sentiment"], "Neytral"),
+                            muhimlik: getVal(row, ["Muhimlik", "muhimlik", "priority"], "O'rta"),
+                            holat: getVal(row, ["Holat", "holat", "status"], "Yangi")
+                        };
+                    })
+                    .reverse();
+
+                populateDirectionFilter();
+                applyFilters();
+            } catch (error) {
+                console.error("Xatolik:", error);
+                document.getElementById("table-count").textContent = "Xatolik";
+                document.getElementById("table-body").innerHTML = `
+                    <tr><td colspan="8" class="text-center py-8 text-rose-500">
+                        Ma'lumotlarni yuklab bo'lmadi. Apps Script URL va "Who has access: Anyone" sozlamasini tekshiring.
+                    </td></tr>`;
+            }
+        }
+
+        function populateDirectionFilter() {
+            const select = document.getElementById("filter-direction");
+            const currentVal = select.value;
+            const uniqueDirections = [...new Set(allData.map(item => item.yonalish))].filter(Boolean).sort();
+
+            select.innerHTML = '<option value="all">Barcha yo\'nalishlar</option>';
+            uniqueDirections.forEach(dir => {
+                const opt = document.createElement("option");
+                opt.value = dir;
+                opt.textContent = dir;
+                select.appendChild(opt);
+            });
+            if (uniqueDirections.includes(currentVal)) select.value = currentVal;
+        }
+
+        function applyFilters() {
+            const cat = document.getElementById("filter-category").value;
+            const dir = document.getElementById("filter-direction").value;
+            const status = document.getElementById("filter-status").value;
+            const search = document.getElementById("filter-search").value.toLowerCase().trim();
+
+            const filtered = allData.filter(item => {
+                const matchCat = (cat === "all") || (item.kategoriya.toLowerCase() === cat.toLowerCase());
+                const matchDir = (dir === "all") || (item.yonalish === dir);
+                const matchStatus = (status === "all") || (item.holat.toLowerCase().includes(status.toLowerCase()));
+                const matchSearch = !search ||
+                    item.talaba.toLowerCase().includes(search) ||
+                    item.matn.toLowerCase().includes(search) ||
+                    item.yonalish.toLowerCase().includes(search);
+                return matchCat && matchDir && matchStatus && matchSearch;
+            });
+
+            updateStatsAndCharts(filtered);
+            renderTable(filtered);
+        }
+
+        function updateStatsAndCharts(data) {
+            const total = data.length;
+            let pos = 0, neu = 0, neg = 0;
+            const catCounts = { "Shikoyat": 0, "Taklif": 0, "Bildirgi": 0, "Umumiy": 0 };
+
+            data.forEach(item => {
+                const h = item.hissiyot.toLowerCase();
+                if (h.includes("ijobiy") || h.includes("positive")) pos++;
+                else if (h.includes("salbiy") || h.includes("negative")) neg++;
+                else neu++;
+
+                if (catCounts[item.kategoriya] !== undefined) catCounts[item.kategoriya]++;
+                else catCounts["Umumiy"]++;
+            });
+
+            document.getElementById("stat-total").textContent = total;
+            document.getElementById("stat-positive").textContent = pos;
+            document.getElementById("stat-neutral").textContent = neu;
+            document.getElementById("stat-negative").textContent = neg;
+
+            document.getElementById("stat-positive-pct").textContent = total ? Math.round((pos / total) * 100) + "%" : "0%";
+            document.getElementById("stat-neutral-pct").textContent = total ? Math.round((neu / total) * 100) + "%" : "0%";
+            document.getElementById("stat-negative-pct").textContent = total ? Math.round((neg / total) * 100) + "%" : "0%";
+
+            const ctx1 = document.getElementById("sentimentChart").getContext("2d");
+            if (sentimentChartInstance) sentimentChartInstance.destroy();
+            sentimentChartInstance = new Chart(ctx1, {
+                type: "doughnut",
+                data: {
+                    labels: [`Ijobiy (${pos})`, `Neytral (${neu})`, `Salbiy (${neg})`],
+                    datasets: [{
+                        data: [pos, neu, neg],
+                        backgroundColor: ["#10b981", "#fbbf24", "#f43f5e"],
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: "bottom" } }
+                }
+            });
+
+            const ctx2 = document.getElementById("categoryChart").getContext("2d");
+            if (categoryChartInstance) categoryChartInstance.destroy();
+            categoryChartInstance = new Chart(ctx2, {
+                type: "bar",
+                data: {
+                    labels: ["Shikoyat", "Taklif", "Bildirgi / Ariza", "Umumiy"],
+                    datasets: [{
+                        label: "Murojaatlar soni",
+                        data: [catCounts["Shikoyat"], catCounts["Taklif"], catCounts["Bildirgi"], catCounts["Umumiy"]],
+                        backgroundColor: ["#ef4444", "#3b82f6", "#8b5cf6", "#6b7280"],
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+                }
+            });
+        }
+
+        function renderTable(data) {
+            const tbody = document.getElementById("table-body");
+            document.getElementById("table-count").textContent = `Ko'rsatilmoqda: ${data.length} ta murojaat`;
+
+            if (data.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-gray-400">Mos murojaatlar topilmadi.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = data.map(item => {
+                let catBadge = "bg-gray-100 text-gray-700";
+                if (item.kategoriya === "Shikoyat") catBadge = "bg-rose-100 text-rose-700";
+                else if (item.kategoriya === "Taklif") catBadge = "bg-blue-100 text-blue-700";
+                else if (item.kategoriya === "Bildirgi") catBadge = "bg-purple-100 text-purple-700";
+
+                const h = item.hissiyot.toLowerCase();
+                let sentBadge = "bg-amber-100 text-amber-700";
+                if (h.includes("ijobiy")) sentBadge = "bg-emerald-100 text-emerald-700";
+                else if (h.includes("salbiy")) sentBadge = "bg-rose-100 text-rose-700";
+
+                const st = item.holat.toLowerCase();
+                let statusBadge = "bg-indigo-100 text-indigo-700";
+                if (st.includes("hal")) statusBadge = "bg-emerald-100 text-emerald-700";
+                else if (st.includes("ko'rib") || st.includes("jarayon")) statusBadge = "bg-amber-100 text-amber-700";
+                else if (st.includes("rad")) statusBadge = "bg-rose-100 text-rose-700";
+
+                return `
+                    <tr class="hover:bg-gray-50 transition">
+                        <td class="py-3 px-4 whitespace-nowrap text-xs text-gray-500">${item.sana}</td>
+                        <td class="py-3 px-4 font-medium text-gray-800">${item.talaba}</td>
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            <span class="px-2.5 py-1 rounded-full text-xs font-semibold ${catBadge}">${item.kategoriya}</span>
+                        </td>
+                        <td class="py-3 px-4 font-medium text-gray-700">${item.yonalish}</td>
+                        <td class="py-3 px-4 text-gray-600 max-w-xs break-words">${item.matn}</td>
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            <span class="px-2.5 py-1 rounded-full text-xs font-semibold ${sentBadge}">${item.hissiyot}</span>
+                        </td>
+                        <td class="py-3 px-4 whitespace-nowrap text-xs font-medium text-gray-600">${item.muhimlik}</td>
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            <span class="px-2.5 py-1 rounded-full text-xs font-semibold ${statusBadge}">${item.holat}</span>
+                        </td>
+                    </tr>
+                `;
+            }).join("");
+        }
+
+        window.onload = function () {
+            renderReferenceTables();
+            loadReferenceFromSheets();
+            loadData();
+        };
+    </script>
+</body>
+</html>
